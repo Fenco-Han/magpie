@@ -10,9 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
 
@@ -77,25 +79,27 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 		writeSSEError(w, http.StatusBadGateway, "magpie's gateway did not answer: "+err.Error())
 		return
 	}
-	// a model with no credit left (or one the vendor withdrew) ends the
-	// turn with a 429/402 before any work: the model the user set for Accio
-	// answers instead, once, so a task isn't left half done over a
-	// provider's balance
+	// a model with no credit left, or a vendor's own service down, ends the
+	// turn with a 429/402/5xx before any work. Magpie's routing decides who
+	// answers instead: the routing groups the model is in are asked first,
+	// each tried member by member as magpie routes a group (the failed one
+	// rests and the next answers), and only then the model set for Accio.
+	// A task is not left half done over one provider's balance or a bad
+	// minute at one vendor.
 	if retryable(resp.StatusCode) {
-		if alt := fallbackModel(id); alt != "" {
-			io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-			resp.Body.Close()
-			if gwBody, err = translateRequest(b, alt); err == nil {
-				url := s.GatewayURL + "/v1beta/models/" + alt + ":streamGenerateContent?alt=sse"
-				if req2, err := http.NewRequestWithContext(r.Context(), http.MethodPost, url, bytes.NewReader(gwBody)); err == nil {
-					req2.Header = req.Header.Clone()
-					if resp2, err2 := s.Client.Do(req2); err2 == nil && resp2.StatusCode == http.StatusOK {
-						resp = resp2
-					} else if resp2 != nil {
-						resp2.Body.Close()
-					}
-				}
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		resp.Body.Close()
+		for _, alt := range fallbackIDs(id) {
+			r2, err2 := s.ask(r, b, alt)
+			if err2 != nil {
+				continue
 			}
+			if r2.StatusCode == http.StatusOK {
+				resp = r2
+				break
+			}
+			io.Copy(io.Discard, io.LimitReader(r2.Body, 64<<10))
+			r2.Body.Close()
 		}
 	}
 	defer resp.Body.Close()
@@ -192,17 +196,47 @@ func retryable(status int) bool {
 	return false
 }
 
-// fallbackModel is the model the user set for Accio, when it isn't the one
-// that just refused; "" when none is set.
-func fallbackModel(refused string) string {
-	want := settings.Load().AccioModel
-	if want == "" || want == refused || strings.Contains(want, ":") {
-		return ""
+// ask sends the request to magpie's Gemini route for model id, as this
+// client does.
+func (s *Server) ask(r *http.Request, b []byte, id string) (*http.Response, error) {
+	body, err := translateRequest(b, id)
+	if err != nil {
+		return nil, err
 	}
-	if _, ok := modelID(codeFor(want)); !ok {
-		return ""
+	url := s.GatewayURL + "/v1beta/models/" + id + ":streamGenerateContent?alt=sse"
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
 	}
-	return want
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	req.Header.Set("Authorization", "Bearer magpie-accio")
+	req.Header.Set("User-Agent", "magpie-accio")
+	return s.Client.Do(req)
+}
+
+// fallbackIDs are who may answer when model refused: every routing group it
+// is in, in the user's order (magpie routes a group member by member), then
+// the model set for Accio when it isn't the one that refused.
+func fallbackIDs(refused string) []string {
+	groups := provider.MemberGroups()[refused]
+	preferred := settings.Load().AccioModel
+	return fallbackOrder(refused, groups, preferred)
+}
+
+// fallbackOrder is fallbackIDs' choice, with the groups and the configured
+// model passed in so a test decides them.
+func fallbackOrder(refused string, groups []string, preferred string) []string {
+	var out []string
+	for _, g := range groups {
+		if g != "" && g != refused && !slices.Contains(out, g) {
+			out = append(out, g)
+		}
+	}
+	if preferred != "" && preferred != refused && !strings.Contains(preferred, ":") && !slices.Contains(out, preferred) {
+		out = append(out, preferred)
+	}
+	return out
 }
 
 // codeFor is the model code Accio sees for a magpie model id.

@@ -1204,3 +1204,29 @@ func TestAccioFailsOverAProviderOutage(t *testing.T) {
 		}
 	}
 }
+
+// TestAccioFallsBackThroughItsRoutingGroups: a model that refuses is
+// answered for by the routing groups it is in — magpie's own choice of who
+// serves it, tried member by member — and only then by the model set for
+// Accio. A model in no group still has that last resort.
+func TestAccioFallsBackThroughItsRoutingGroups(t *testing.T) {
+	got := fallbackOrder("workbuddy/hy4flash-free", []string{"auto/hy4flash-free"}, "deepseek/deepseek-v4-pro")
+	want := []string{"auto/hy4flash-free", "deepseek/deepseek-v4-pro"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%v, want %v", got, want)
+	}
+	// the group first, even when the set model is also in one
+	got = fallbackOrder("nvidia/kimi", nil, "deepseek/deepseek-v4-pro")
+	if !slices.Equal(got, []string{"deepseek/deepseek-v4-pro"}) {
+		t.Fatalf("%v", got)
+	}
+	// the refused model is never asked again, and no duplicates come back
+	got = fallbackOrder("deepseek/deepseek-v4-pro", []string{"auto/x"}, "deepseek/deepseek-v4-pro")
+	if !slices.Equal(got, []string{"auto/x"}) {
+		t.Fatalf("%v", got)
+	}
+	// an Ollama tag can't ride the Gemini route
+	if got := fallbackOrder("x/y", nil, "ollama/llama3:8b"); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+}
