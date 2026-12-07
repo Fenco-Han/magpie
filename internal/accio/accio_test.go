@@ -96,9 +96,9 @@ func TestAccioCatalogPublishesMagpieModels(t *testing.T) {
 			}
 		}
 	}
-	// the vendor's own group alone: a second, magpie's, listed each model
-	// twice in the app's menu (5 became 10)
-	if strings.Join(seen, ",") != "accio" {
+	// the vendor's group (its own models hidden there) and one group per
+	// provider of magpie's, each model in exactly one
+	if strings.Join(seen, ",") != "accio,relay" {
 		t.Fatalf("providers %v", seen)
 	}
 	if ours != 1 {
@@ -153,7 +153,7 @@ func TestAccioCatalogWithoutTheVendor(t *testing.T) {
 		t.Fatal(err)
 	}
 	providers, _ := out["data"].([]any)
-	if len(providers) != 1 || stringField(providers[0].(map[string]any), "provider") != "magpie" {
+	if len(providers) != 1 || stringField(providers[0].(map[string]any), "provider") != "relay" {
 		t.Fatalf("providers %+v", providers)
 	}
 }
@@ -560,24 +560,29 @@ func TestAccioCatalogPutsMagpieModelsInTheVendorsProvider(t *testing.T) {
 			byProvider[p.Provider] = append(byProvider[p.Provider], code)
 		}
 	}
-	vendor, mag := byProvider["accio"], byProvider["magpie"]
-	if len(mag) != 0 {
-		t.Fatalf("a second group of magpie's is listed too, so every model shows twice: %v", byProvider)
-	}
+	vendor, relay := byProvider["accio"], byProvider["relay"]
 	if !slices.Contains(vendor, "1Nexus-native") {
 		t.Errorf("the vendor's own model left: %v", vendor)
 	}
-	ours := 0
 	for _, code := range vendor {
 		if strings.HasPrefix(code, ModelPrefix) {
-			ours++
+			t.Errorf("magpie's model rides in the vendor's group too: %v", vendor)
 		}
 	}
-	if ours != 1 {
-		t.Errorf("magpie's model is listed %d times: %v", ours, vendor)
+	if len(relay) != 1 || !strings.HasPrefix(relay[0], ModelPrefix) {
+		t.Errorf("its provider's group holds %v", relay)
 	}
-	if n := len(vendor); n != 2 {
-		t.Errorf("the vendor's list holds %d, want 2 (its own plus magpie's): %v", n, vendor)
+	// each model once, in one group
+	seen := 0
+	for _, codes := range byProvider {
+		for _, code := range codes {
+			if strings.HasPrefix(code, ModelPrefix) {
+				seen++
+			}
+		}
+	}
+	if seen != 1 {
+		t.Errorf("magpie's model is listed %d times: %v", seen, byProvider)
 	}
 }
 
@@ -634,14 +639,16 @@ func TestAccioCatalogHidesTheVendorsModels(t *testing.T) {
 	if v, ok := byCode["auto:design_expert"]; !ok || v != false {
 		t.Errorf("auto:design_expert is %v, want as sent", v)
 	}
-	var ours int
-	for code := range byCode {
-		if strings.HasPrefix(code, ModelPrefix) {
-			ours++
+	// magpie's models are in their own provider's group, not this one
+	ours := 0
+	for _, p := range out.Data {
+		if p.Provider == "accio" {
+			continue
 		}
+		ours += len(p.ModelList)
 	}
 	if ours == 0 {
-		t.Errorf("no magpie model in the vendor's menu: %v", byCode)
+		t.Errorf("no magpie model anywhere: %v", out.Data)
 	}
 }
 
@@ -668,9 +675,6 @@ func TestAccioCatalogDefaultsToAMagpieModel(t *testing.T) {
 	}
 	var defaults []string
 	for _, p := range out.Data {
-		if p.Provider != "accio" {
-			continue
-		}
 		for _, m := range p.ModelList {
 			if m["isDefault"] == true {
 				code, _ := m["modelCode"].(string)

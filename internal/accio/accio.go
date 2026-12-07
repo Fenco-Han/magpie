@@ -268,6 +268,10 @@ type published struct {
 	// magpie's own: the app shows it under each model, so two models of
 	// one name can be told apart by who runs them.
 	By string
+	// Provider is "By"'s id, which is the id of the group its models are
+	// listed under: "deepseek", "workbuddy-ai", or "magpie" for a group of
+	// magpie's own routing.
+	Provider string
 }
 
 // modelCode is the code Accio sees for a magpie model id. It is a hash so
@@ -315,6 +319,21 @@ func servedBy(e provider.Entry) string {
 	return "magpie"
 }
 
+// servedByID is the id of the provider that serves a model, which groups
+// its entries in the app's menu; a routing group of magpie's is magpie's.
+func servedByID(e provider.Entry) string {
+	if strings.HasPrefix(e.ID, "group/") {
+		return "magpie"
+	}
+	if e.Provider != nil && e.Provider.ID != "" {
+		return e.Provider.ID
+	}
+	if id, _, ok := strings.Cut(e.ID, "/"); ok && id != "" {
+		return id
+	}
+	return "magpie"
+}
+
 func models() []published {
 	shown, _ := provider.CatalogFor("accio")
 	out := make([]published, 0, len(shown))
@@ -326,7 +345,7 @@ func models() []published {
 		if name == "" {
 			name = e.ID
 		}
-		out = append(out, published{ID: e.ID, Code: modelCode(e.ID), Name: name, By: servedBy(e)})
+		out = append(out, published{ID: e.ID, Code: modelCode(e.ID), Name: name, By: servedBy(e), Provider: servedByID(e)})
 	}
 	return out
 }
@@ -432,20 +451,30 @@ func (s *Server) addModels(root map[string]any) {
 		}
 		kept = append(kept, pm)
 	}
-	// Magpie's models are put in the vendor's own provider, and in one of
-	// magpie's only when the vendor listed none (its gateway unreachable):
-	// Accio's menu draws every provider group it is given, so a group of
-	// ours beside the vendor's listed each model twice (5 became 10).
+	// Magpie's models go in one provider group each, named for the provider
+	// that runs them, so the app's menu groups them by provider (DeepSeek,
+	// WorkBuddy AI, agnes…). A single group of magpie's held them all
+	// before, and a second copy beside the vendor's listed each twice.
 	if len(ours) > 0 {
-		list := make([]any, 0, len(ours))
+		groups := map[string][]any{}
+		names := map[string]string{}
+		var order []string
 		for _, m := range ours {
-			list = append(list, catalogModel(m))
+			if _, seen := groups[m.Provider]; !seen {
+				order = append(order, m.Provider)
+				names[m.Provider] = m.By
+			}
+			groups[m.Provider] = append(groups[m.Provider], catalogModel(m))
 		}
 		// one default, magpie's own: Accio falls back to a default model
 		// when a conversation names none, and the vendor's was hidden
 		if di := s.defaultIndex(ours, vendorDefault); di >= 0 && di < len(ours) {
-			if def, _ := list[di].(map[string]any); def != nil {
-				def["isDefault"] = true
+			def := ours[di]
+			for _, m := range groups[def.Provider] {
+				mm, _ := m.(map[string]any)
+				if mm != nil && stringField(mm, "modelCode") == def.Code {
+					mm["isDefault"] = true
+				}
 			}
 			// and the vendor default's own stand-in id — not the chosen
 			// default — so a call still aimed at the old one is answered
@@ -454,40 +483,11 @@ func (s *Server) addModels(root map[string]any) {
 				setVendorStandIn(ours[bi].Code)
 			}
 		}
-		// into the vendor's own provider: its models ride there after its
-		// own, hidden ones, and it is the group its menu opens on
-		put := false
-		for i, p := range kept {
-			pm, _ := p.(map[string]any)
-			if pm == nil {
-				continue
-			}
-			ml, _ := pm["modelList"].([]any)
-			seen := map[string]bool{}
-			merged := make([]any, 0, len(ml)+len(list))
-			for _, m := range ml {
-				if mm, _ := m.(map[string]any); mm != nil {
-					seen[stringField(mm, "modelCode")] = true
-				}
-				merged = append(merged, m)
-			}
-			for _, m := range list {
-				mm, _ := m.(map[string]any)
-				if mm != nil && seen[stringField(mm, "modelCode")] {
-					continue
-				}
-				merged = append(merged, m)
-			}
-			pm["modelList"] = merged
-			kept[i] = pm
-			put = true
-			break
-		}
-		if !put {
+		for _, id := range order {
 			kept = append(kept, map[string]any{
-				"provider":            "magpie",
-				"providerDisplayName": "magpie",
-				"modelList":           list,
+				"provider":            id,
+				"providerDisplayName": names[id],
+				"modelList":           groups[id],
 			})
 		}
 	}
@@ -593,10 +593,14 @@ func catalogModel(m published) map[string]any {
 		"usageLevel":             0,
 		"usageDesc":              m.By,
 		"freeUse":                true,
-		"usageMultiple":          nil,
-		"effectiveMultiple":      nil,
-		"discountList":           nil,
-		"locked":                 nil,
+		// the app derives a multiplier from usageLevel when none is given
+		// (level 0 reads as x0.5, a discount magpie never gave): magpie's
+		// models are billed by their own providers, so the multiple is the
+		// neutral one, and the provider is what usageDesc says
+		"usageMultiple":     1,
+		"effectiveMultiple": 1,
+		"discountList":      nil,
+		"locked":            nil,
 	}
 	// a window magpie doesn't know is left out, as the vendor's own list
 	// leaves a model's out: Accio then uses its own fallback, where a 0
