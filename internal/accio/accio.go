@@ -334,6 +334,31 @@ func servedByID(e provider.Entry) string {
 	return "magpie"
 }
 
+// trimProvider drops a model name's leading provider name, so the prefix
+// doesn't say it twice: DeepSeek's "DeepSeek-V4-Pro" is "V4-Pro".
+func trimProvider(provider, name string) string {
+	flat := func(s string) string {
+		return strings.ToLower(strings.NewReplacer(" ", "", "-", "", "_", "").Replace(s))
+	}
+	p, n := flat(provider), flat(name)
+	if p == "" || !strings.HasPrefix(n, p) || len(n) == len(p) {
+		return name
+	}
+	// cut at the same place in the original, by runes the flat form kept
+	kept, i := 0, 0
+	for i = 0; i < len(name) && kept < len(p); i++ {
+		if strings.ContainsRune(" -_", rune(name[i])) {
+			continue
+		}
+		kept++
+	}
+	rest := strings.TrimLeft(name[i:], " -_")
+	if rest == "" {
+		return name
+	}
+	return rest
+}
+
 func models() []published {
 	shown, _ := provider.CatalogFor("accio")
 	out := make([]published, 0, len(shown))
@@ -345,6 +370,11 @@ func models() []published {
 		if name == "" {
 			name = e.ID
 		}
+		// the app's menu draws text alone — no icon field, no provider logo
+		// map — so the provider that runs a model leads its name, which
+		// reads as a group in a list the app flattens. A name that already
+		// begins with the provider's keeps it once ("DeepSeek · V4-Pro").
+		name = servedBy(e) + " · " + trimProvider(servedBy(e), name)
 		out = append(out, published{ID: e.ID, Code: modelCode(e.ID), Name: name, By: servedBy(e), Provider: servedByID(e)})
 	}
 	return out
