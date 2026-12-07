@@ -969,10 +969,19 @@ func TestAccioFillsTheSchemaAccioLeavesBare(t *testing.T) {
 	if _, ok := props["mine"]; !ok {
 		t.Fatalf("the app's own schema was replaced: %v", d["parameters"])
 	}
-	// a tool with nothing known keeps its bare description, not an invented
-	// schema
+	// a tool with nothing known gets no invented fields, but it still needs
+	// a parameters object: a strict vendor refuses the whole request for a
+	// function without one ("missing field `parameters`", agnes)
 	if fillSchema("unknown_tool") != nil {
 		t.Error("an unknown tool got an invented schema")
+	}
+	unknown := out[1].(map[string]any)
+	up, _ := unknown["parameters"].(map[string]any)
+	if up == nil || up["type"] != "object" {
+		t.Fatalf("unknown tool parameters %v", unknown["parameters"])
+	}
+	if _, has := up["properties"]; has {
+		t.Errorf("an unknown tool invented properties: %v", up)
 	}
 }
 
@@ -1177,5 +1186,21 @@ func TestAccioSaysWhoServesEachModel(t *testing.T) {
 	}
 	if m["usageDesc"] != "WorkBuddy AI" {
 		t.Errorf("usageDesc %v", m["usageDesc"])
+	}
+}
+
+// TestAccioFailsOverAProviderOutage: a vendor's 503 ("Service temporarily
+// overloaded", Nvidia's) ended a sub-agent's turn with the task unfinished.
+// It is not the request's fault, so the model set for Accio answers once.
+func TestAccioFailsOverAProviderOutage(t *testing.T) {
+	for _, status := range []int{402, 403, 429, 500, 502, 503, 504} {
+		if !retryable(status) {
+			t.Errorf("%d is not retried", status)
+		}
+	}
+	for _, status := range []int{400, 404, 422} {
+		if retryable(status) {
+			t.Errorf("%d is retried", status)
+		}
 	}
 }

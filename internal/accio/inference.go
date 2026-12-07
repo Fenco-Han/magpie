@@ -177,11 +177,16 @@ func (s *Server) proxyBody(w http.ResponseWriter, r *http.Request, b []byte) {
 	s.Proxy.ServeHTTP(w, r2)
 }
 
-// retryable says a refusal is about the model's account rather than the
-// request: no credit, no access, or rate-limited before any token.
+// retryable says a refusal is not the request's fault: no credit, no
+// access, rate-limited before any token, or the vendor's own service down
+// ("Service temporarily overloaded", a 503 from a provider's gateway). Any
+// of them ends a turn that another model could answer, so the model the
+// user set for Accio answers instead, once.
 func retryable(status int) bool {
 	switch status {
-	case http.StatusPaymentRequired, http.StatusForbidden, http.StatusTooManyRequests:
+	case http.StatusPaymentRequired, http.StatusForbidden, http.StatusTooManyRequests,
+		http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout,
+		http.StatusInternalServerError:
 		return true
 	}
 	return false
@@ -495,13 +500,21 @@ func geminiTools(v any) []any {
 		if desc := stringField(tm, "description"); desc != "" {
 			d["description"] = desc
 		}
-		if schema := pickedSchema(tm); schema != nil {
+		switch schema := pickedSchema(tm); {
+		case schema != nil:
 			d["parameters"] = schema
-		} else if schema := fillSchema(name); schema != nil {
+		default:
 			// Accio sent no schema at all: the app's own descriptions name
 			// the parameters (schemas.go), and a model that reads them
-			// calls the tool the way it takes arguments
-			d["parameters"] = schema
+			// calls the tool the way it takes arguments. A tool none of
+			// those knows still needs one: a strict vendor refuses the
+			// whole request for a function without parameters ("missing
+			// field `parameters`"), where an open object narrows nothing.
+			if schema := fillSchema(name); schema != nil {
+				d["parameters"] = schema
+			} else {
+				d["parameters"] = map[string]any{"type": "object", "additionalProperties": true}
+			}
 		}
 		decls = append(decls, d)
 	}
