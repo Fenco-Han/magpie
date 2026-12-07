@@ -33,6 +33,15 @@ func (s *Server) inference(w http.ResponseWriter, r *http.Request) {
 		writeSSEError(w, http.StatusBadRequest, "could not read the model: "+err.Error())
 		return
 	}
+	// Accio keeps a model of its own named "auto" — its fallback when
+	// nothing else fits, shown as 自动 — which it sends as "auto". Passed
+	// through, that is the vendor's auto routing, and the turn runs on the
+	// vendor's own models: the model set for Accio answers instead.
+	if head.Model == "auto" {
+		if want := settings.Load().AccioModel; want != "" {
+			head.Model = codeFor(want)
+		}
+	}
 	if !strings.HasPrefix(head.Model, ModelPrefix) {
 		s.proxyBody(w, r, b)
 		return

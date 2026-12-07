@@ -38,6 +38,10 @@ injection or special launcher is needed.
   recovery then has no call to run, so a task stops halfway with the tool
   never invoked. The facade holds tool calls and sends them on the frame
   that ends the turn.
+- Accio keeps a model of its own named `auto` (自动), its fallback when
+  nothing else fits, and sends `auto` as the model. The facade answers it
+  with the model set for Accio; passed through, the turn would run on the
+  vendor's own models.
 - Accio splits the model and method at the last colon of the path, so a
   magpie model whose id holds one (an Ollama tag) can't be served through
   it; the request gets an error frame saying so.

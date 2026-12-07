@@ -1236,3 +1236,32 @@ func TestAccioFallsBackThroughItsRoutingGroups(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// TestAccioServesItsAutoThroughTheSetModel: Accio keeps a model of its own
+// named "auto", its fallback when nothing else fits (自动), and sends
+// "auto" as the model. Passed through, the turn runs on the vendor's own
+// models; it runs on the one set for Accio instead.
+func TestAccioServesItsAutoThroughTheSetModel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	saveModel(t, "relay", "some-model")
+	st := settings.Defaults()
+	st.AccioModel = "relay/some-model"
+	if err := settings.Save(st); err != nil {
+		t.Fatal(err)
+	}
+	var asked string
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path
+		io.WriteString(w, "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}]}\n\n")
+	}))
+	defer gw.Close()
+	s := New(gw.URL, "http://127.0.0.1:1")
+	rec := call(t, s, "POST", "/api/adk/llm/generateContent", `{"model":"auto","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(asked, "relay/some-model") {
+		t.Fatalf("asked %q, not the model set for Accio", asked)
+	}
+}
