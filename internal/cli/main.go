@@ -183,6 +183,8 @@ const usage = `magpie — one place to pick every agent's model
   magpie gateway-key issuer <id> [on|off]   let a key issue short-lived keys under itself (POST /v1/magpie/keys with it), each held to its models, accounts, limits and life
   magpie gateway-key oidc add --key <id> --repo owner/name [--ref refs/heads/main] [--environment name] [--claim name=value]… [--ttl 1h] [--issuer URL] [--audience aud]
                                          let a CI job's OIDC token (GitHub Actions by default) be traded for a key issued under <id> (POST /v1/magpie/keys/oidc); oidc list | remove <rule id>
+  magpie accio [on|off|url|status|model]   put Accio Work's model catalog, sub-agent routing and model calls on
+                                  magpie, persistently: open it normally afterwards; model sets its default model
   magpie mcp image                the image and video generation MCP server an agent is given from the library (stdio)
   magpie fast-tools mcp|session-start   what Antigravity's fast-tools plugin starts (magpie agy fasttools on): batched search, reads, edits and checks (stdio MCP), and the workspace snapshot hook
   magpie tools [<name>]           the tools magpie's MCP servers give agents (images, vision, web search, plugins'), with their parameters
@@ -774,6 +776,8 @@ func run(args []string) error {
 		return groupCmd(args)
 	case "serve":
 		return serveCmd(args[1:])
+	case "accio":
+		return accioCmd(args[1:])
 	case "gateway-key":
 		return gatewayKeys(args)
 	case "accounts", "account":

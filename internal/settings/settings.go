@@ -430,6 +430,14 @@ type Settings struct {
 	// Port is the gateway's port on this computer, 0 for DefaultPort.
 	// MAGPIE_ADDR, where it is set, comes first (GatewayAddr).
 	Port int `json:"port,omitempty"`
+	// AccioPort is the separate loopback port for Accio Work's persistent
+	// gateway origin (internal/accio), 0 for accio.DefaultPort.
+	AccioPort int `json:"accioPort,omitempty"`
+	// AccioModel is the magpie model Accio's catalog marks as its default,
+	// by id: what a conversation that names no model runs on. "" follows
+	// Accio's own vendor default by name, else magpie's first model that
+	// answers a turn.
+	AccioModel string `json:"accioModel,omitempty"`
 	// LANKeyID remembers the default named key created when sharing is enabled.
 	LANKeyID string `json:"lanKeyId,omitempty"`
 	// HideRequestText is Settings › Privacy's Show request content turned
@@ -3349,6 +3357,9 @@ func saveOwn(s Settings, recording, reads bool) error {
 	}
 	if s.QuotaReads != "" && s.QuotaReads != "asked" {
 		return fmt.Errorf(`allowances are read "" (whenever magpie needs them) or "asked" (only when asked), not %q`, s.QuotaReads)
+	}
+	if err := CheckPort(s.AccioPort); err != nil {
+		return err
 	}
 	if err := CheckPort(s.Port); err != nil {
 		return err

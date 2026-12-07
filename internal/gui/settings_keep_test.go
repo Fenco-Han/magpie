@@ -166,6 +166,8 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 		LANKey:                  "sk-lan",
 		LANKeyID:                "lan-key-id",
 		Port:                    3591,
+		AccioPort:               3601,      // the facade's own loopback port
+		AccioModel:              "fake/m1", // Accio's default model, set by `magpie accio model`
 		CORSOrigins:             []string{"http://localhost:3000"},
 		AllowIPs:                []string{"203.0.113.7"},
 		FetchPrivate:            []string{"nas.lan"},

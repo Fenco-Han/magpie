@@ -46,6 +46,9 @@ func (s *Server) followSavedAddr(ctx context.Context, every func() time.Duration
 		// subscribed before the look, so a write during it wakes it again
 		written := filememo.Written()
 		failed = s.moveToSavedAddr(failed)
+		if err := AccioRelisten(); err != nil {
+			log.Printf("accio: can't move to the port settings say: %v", err)
+		}
 		wait := every()
 		// listening nowhere after a move off the network it couldn't
 		// make: the port is likely freed in a moment, and agents wait

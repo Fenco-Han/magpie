@@ -65,6 +65,8 @@ func helpFor(args []string) string {
 		if cmd == "agent" || len(args) > 1 && args[1] == "config" {
 			return agentConfigUsage
 		}
+	case "accio":
+		return accioUsage
 	case "quota", "quotas":
 		return quotaUsage
 	case "statusline":

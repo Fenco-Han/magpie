@@ -392,6 +392,8 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	in.UpdateHook, in.UpdateHookToken = cur.UpdateHook, cur.UpdateHookToken
 
 	in.Port = cur.Port                           // set on its own (port), which moves the gateway
+	in.AccioPort = cur.AccioPort                 // chosen and saved by the Accio facade itself (internal/accio)
+	in.AccioModel = cur.AccioModel               // set on its own (`magpie accio model`)
 	in.CORSOrigins = cur.CORSOrigins             // set on its own (cors)
 	in.AllowIPs = cur.AllowIPs                   // set on its own (allowips)
 	in.MTLS = cur.MTLS                           // set on its own (mtls)

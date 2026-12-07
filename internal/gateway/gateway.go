@@ -1178,6 +1178,8 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	// and, on Windows, serves WSL distros under NAT at Windows' address on
 	// their network (wsl.go)
 	bg.Go("serveWSL", func() { s.serveWSL(ctx, srv) })
+	// Accio's origin-only persistent gateway address needs its own port.
+	bg.Go("serveAccio", func() { s.serveAccio(ctx) })
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
