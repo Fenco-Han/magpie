@@ -3049,6 +3049,7 @@ const I18N = {
     "The Codex app": "Codex 应用",
     "{agent} started {when}, before magpie's last change, and reads it only as it starts": "{agent} {when}启动，早于 magpie 的最近一次更改；它只在启动时读取设置",
     "Restart {agent}": "重启 {agent}",
+    "Restart {agent} to pick magpie up: it reads its gateway as it starts": "重启 {agent} 即可用上 magpie：它只在启动时读取网关地址",
     "{agent} restarted": "{agent} 已重启",
     "Connected · restart {agent} to use it": "已接入 · 重启 {agent} 后生效",
     "magpie doesn't restart {agent} on this computer.": "magpie 无法在这台电脑上重启 {agent}。",
@@ -9310,6 +9311,7 @@ const I18N = {
     "The Codex app": "Codex 應用",
     "{agent} started {when}, before magpie's last change, and reads it only as it starts": "{agent} {when}啟動，早於 magpie 的最近一次變更；它只在啟動時讀取設定",
     "Restart {agent}": "重新啟動 {agent}",
+    "Restart {agent} to pick magpie up: it reads its gateway as it starts": "重新啟動 {agent} 即可用上 magpie：它只在啟動時讀取閘道位址",
     "{agent} restarted": "{agent} 已重新啟動",
     "Connected · restart {agent} to use it": "已接入 · 重新啟動 {agent} 後生效",
     "magpie doesn't restart {agent} on this computer.": "magpie 無法在這台電腦上重新啟動 {agent}。",
@@ -15539,6 +15541,7 @@ const I18N = {
     "The Codex app": "Codex アプリ",
     "{agent} started {when}, before magpie's last change, and reads it only as it starts": "{agent} は{when}に起動しており、magpie の最後の変更より前です。設定は起動時にのみ読み込まれます",
     "Restart {agent}": "{agent} を再起動",
+    "Restart {agent} to pick magpie up: it reads its gateway as it starts": "{agent} を再起動すると magpie を使えます（ゲートウェイは起動時に読み込みます）",
     "{agent} restarted": "{agent} を再起動しました",
     "Connected · restart {agent} to use it": "接続済み · {agent} を再起動すると反映されます",
     "magpie doesn't restart {agent} on this computer.": "このコンピュータでは magpie は {agent} を再起動できません。",
@@ -21813,6 +21816,7 @@ const I18N = {
     "The Codex app": "Die Codex-App",
     "{agent} started {when}, before magpie's last change, and reads it only as it starts": "{agent} wurde {when} gestartet, vor der letzten Änderung von magpie, und liest sie nur beim Start",
     "Restart {agent}": "{agent} neu starten",
+    "Restart {agent} to pick magpie up: it reads its gateway as it starts": "{agent} neu starten, um magpie zu nutzen: es liest sein Gateway beim Start",
     "{agent} restarted": "{agent} neu gestartet",
     "Connected · restart {agent} to use it": "Verbunden · {agent} neu starten, um es zu nutzen",
     "magpie doesn't restart {agent} on this computer.": "magpie kann {agent} auf diesem Computer nicht neu starten.",
@@ -25049,6 +25053,7 @@ const I18N = {
 // internal/agent/notice.go), as tNotice matches them; each has its
 // translation above. TestEveryNoticeIsTranslated keeps the two the same.
 const NOTICES = [
+  "Restart {agent} to pick magpie up: it reads its gateway as it starts",
   "Start Codex with codex -p magpie; plain codex keeps its own provider.",
   "Air runs magpie's models through OpenCode's ACP server, and OpenCode isn't installed here: install OpenCode (npm i -g --allow-scripts=@opencode/cli @opencode/cli), then pick Magpie in a new Air task.",
   "OpenCode's {file} turns on only the providers its enabled_providers lists, and magpie isn't one, so Air lists no models: add \"magpie\" to enabled_providers there.",

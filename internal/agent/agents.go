@@ -288,13 +288,6 @@ var others = []*Agent{
 	// packages/asset/mark.svg, its corners rounded as its dashboard draws it
 	// (Norcleeh on Discord).
 	{ID: "proval", Name: "Proval", Icon: "proval-color"},
-	// Accio Work (Accio by Alibaba.com) reaches the gateway through
-	// magpie's Accio facade on its own loopback port (internal/accio),
-	// whose origin magpie writes into the app's settings, and sends its
-	// model calls there as the app's own "accio" key. The name is the
-	// app's, so its turns are in Usage and Routing as Accio's, drawn with
-	// the app's own mark (the A of icon.icns).
-	{ID: "accio", Name: "Accio", Icon: "accio-color"},
 	// Magpie Memory reading conversations into memories: its requests are
 	// made as memdistill.Agent, by its token and never a User-Agent, and
 	// drawn with the brain the Library's Memory tab has (the owner, 11-12)
@@ -467,6 +460,7 @@ func onMachineAll(home, cfg string) []*Agent {
 		zcode(home),
 		workbuddy(home),
 		workbuddyAI(home),
+		accioAgent(home),
 		codebuddy(home),
 		pencil(home),
 		paseo(home),

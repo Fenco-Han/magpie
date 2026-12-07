@@ -2,10 +2,13 @@ package agent
 
 import (
 	"database/sql"
+	"github.com/yetone/magpie/internal/accio"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -104,9 +107,19 @@ func reverseProxyIsStillMagpie(t *testing.T, proxy string) {
 	if len(moved) < 20 {
 		t.Fatalf("only %d files have the gateway's address: %v", len(moved), moved)
 	}
+	// Accio's origin is the facade's own port, not the gateway's
+	facade := accio.Address()
+	if u, err := url.Parse(facade); err == nil && u.Host != "" {
+		for _, p := range filesWith(home, u.Host) {
+			if !slices.Contains(moved, p) {
+				moved = append(moved, p)
+			}
+		}
+	}
 	for _, p := range moved {
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.ReplaceAll(string(b), "http://127.0.0.1:3591", proxy)), 0o644)
+		s := strings.ReplaceAll(string(b), "http://127.0.0.1:3591", proxy)
+		os.WriteFile(p, []byte(strings.ReplaceAll(s, facade, proxy)), 0o644)
 	}
 
 	asked := fakeMagpieAt(t, map[string]bool{proxy: true})

@@ -3,6 +3,7 @@ package agent
 import (
 	"database/sql"
 	"fmt"
+	"github.com/yetone/magpie/internal/accio"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -261,12 +262,18 @@ func TestDriftUnwiredEveryAgent(t *testing.T) {
 			}
 			// something else points the agent at another server
 			n := 0
+			// Accio's origin is the facade's own port, not the gateway's
+			servers := []string{gateway.URL(), accio.Address()}
 			filepath.WalkDir(home, func(p string, e os.DirEntry, err error) error {
 				if err != nil || e.IsDir() {
 					return nil
 				}
 				b, _ := os.ReadFile(p)
-				if s := strings.ReplaceAll(string(b), gateway.URL(), "http://127.0.0.1:9"); s != string(b) {
+				s := string(b)
+				for _, u := range servers {
+					s = strings.ReplaceAll(s, u, "http://127.0.0.1:9")
+				}
+				if s != string(b) {
 					os.WriteFile(p, []byte(s), 0o644)
 					n++
 				}
