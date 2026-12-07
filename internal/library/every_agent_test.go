@@ -12,6 +12,10 @@ import (
 // Library (SSNQT on X). A new agent fails TestEveryAgentInLibrary until it
 // gets a target or a line here.
 var noLibrary = map[string]string{
+	// Accio Work is wired for its gateway alone: its settings.jsonc holds
+	// magpie's origin, and its skills, MCP servers and instructions are the
+	// app's own (internal/agent/accio.go, internal/accio)
+	"accio":             "takes magpie's gateway only; its skills and servers are the app's own",
 	"openchamber":       "not looked at (#5897)",
 	"mothx":             "not looked at (#5897)",
 	"penguin":           "not looked at (#5897)",
