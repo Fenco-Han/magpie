@@ -432,10 +432,10 @@ func (s *Server) addModels(root map[string]any) {
 		}
 		kept = append(kept, pm)
 	}
-	// A provider of magpie's own is appended, and its models are also put
-	// in the vendor's provider: Accio's model menu lists the provider it
-	// is set to alone, so a group of ours beside the vendor's showed
-	// nothing there.
+	// Magpie's models are put in the vendor's own provider, and in one of
+	// magpie's only when the vendor listed none (its gateway unreachable):
+	// Accio's menu draws every provider group it is given, so a group of
+	// ours beside the vendor's listed each model twice (5 became 10).
 	if len(ours) > 0 {
 		list := make([]any, 0, len(ours))
 		for _, m := range ours {
@@ -454,13 +454,9 @@ func (s *Server) addModels(root map[string]any) {
 				setVendorStandIn(ours[bi].Code)
 			}
 		}
-		kept = append(kept, map[string]any{
-			"provider":            "magpie",
-			"providerDisplayName": "magpie",
-			"modelList":           list,
-		})
-		// into the vendor's own provider too, which is the one its model
-		// menu draws: its models ride there after its own, hidden ones
+		// into the vendor's own provider: its models ride there after its
+		// own, hidden ones, and it is the group its menu opens on
+		put := false
 		for i, p := range kept {
 			pm, _ := p.(map[string]any)
 			if pm == nil {
@@ -484,7 +480,15 @@ func (s *Server) addModels(root map[string]any) {
 			}
 			pm["modelList"] = merged
 			kept[i] = pm
+			put = true
 			break
+		}
+		if !put {
+			kept = append(kept, map[string]any{
+				"provider":            "magpie",
+				"providerDisplayName": "magpie",
+				"modelList":           list,
+			})
 		}
 	}
 	root["data"] = kept

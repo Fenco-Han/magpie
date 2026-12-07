@@ -81,26 +81,28 @@ func TestAccioCatalogPublishesMagpieModels(t *testing.T) {
 	}
 	providers, _ := out["data"].([]any)
 	var seen []string
+	var ours int
 	for _, p := range providers {
 		pm := p.(map[string]any)
 		seen = append(seen, stringField(pm, "provider"))
-		if stringField(pm, "provider") != "magpie" {
-			continue
-		}
-		list, _ := pm["modelList"].([]any)
-		if len(list) != 1 {
-			t.Fatalf("magpie lists %d models", len(list))
-		}
-		m := list[0].(map[string]any)
-		if !strings.HasPrefix(stringField(m, "modelCode"), ModelPrefix) {
-			t.Errorf("model code %q", stringField(m, "modelCode"))
-		}
-		if stringField(m, "modelName") != stringField(m, "modelCode") {
-			t.Errorf("modelName %q, code %q", stringField(m, "modelName"), stringField(m, "modelCode"))
+		for _, m := range pm["modelList"].([]any) {
+			mm := m.(map[string]any)
+			if !strings.HasPrefix(stringField(mm, "modelCode"), ModelPrefix) {
+				continue
+			}
+			ours++
+			if stringField(mm, "modelName") != stringField(mm, "modelCode") {
+				t.Errorf("modelName %q, code %q", stringField(mm, "modelName"), stringField(mm, "modelCode"))
+			}
 		}
 	}
-	if strings.Join(seen, ",") != "accio,magpie" {
+	// the vendor's own group alone: a second, magpie's, listed each model
+	// twice in the app's menu (5 became 10)
+	if strings.Join(seen, ",") != "accio" {
 		t.Fatalf("providers %v", seen)
+	}
+	if ours != 1 {
+		t.Fatalf("magpie's models listed %d times", ours)
 	}
 	ext, _ := out["ext"].(map[string]any)
 	if v := stringField(ext, "version"); !strings.Contains(v, "-magpie-") || !strings.HasPrefix(v, "v1-native") {
@@ -559,19 +561,23 @@ func TestAccioCatalogPutsMagpieModelsInTheVendorsProvider(t *testing.T) {
 		}
 	}
 	vendor, mag := byProvider["accio"], byProvider["magpie"]
-	if len(mag) == 0 {
-		t.Fatalf("no magpie group: %v", byProvider)
+	if len(mag) != 0 {
+		t.Fatalf("a second group of magpie's is listed too, so every model shows twice: %v", byProvider)
 	}
 	if !slices.Contains(vendor, "1Nexus-native") {
 		t.Errorf("the vendor's own model left: %v", vendor)
 	}
-	for _, code := range mag {
-		if !slices.Contains(vendor, code) {
-			t.Errorf("%s is in magpie's group but not the vendor's: %v", code, vendor)
+	ours := 0
+	for _, code := range vendor {
+		if strings.HasPrefix(code, ModelPrefix) {
+			ours++
 		}
 	}
-	if n := len(vendor); n != 1+len(mag) {
-		t.Errorf("the vendor's list holds %d, want %d (its own plus magpie's, once each): %v", n, 1+len(mag), vendor)
+	if ours != 1 {
+		t.Errorf("magpie's model is listed %d times: %v", ours, vendor)
+	}
+	if n := len(vendor); n != 2 {
+		t.Errorf("the vendor's list holds %d, want 2 (its own plus magpie's): %v", n, vendor)
 	}
 }
 
