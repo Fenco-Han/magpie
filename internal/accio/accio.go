@@ -263,6 +263,11 @@ type published struct {
 	ID   string // magpie's own id, provider/model or group/<id>
 	Code string // what Accio sends back
 	Name string
+	// By is the provider that serves it, as magpie names it there
+	// ("WorkBuddy", "DeepSeek"), and "magpie" for a routing group of
+	// magpie's own: the app shows it under each model, so two models of
+	// one name can be told apart by who runs them.
+	By string
 }
 
 // modelCode is the code Accio sees for a magpie model id. It is a hash so
@@ -289,6 +294,27 @@ func modelID(code string) (string, bool) {
 // models lists what magpie offers Accio. A model code collision would be a
 // hash collision; one in 2^64 is not worth a second lookup, and two models
 // would have the same code only if their ids hashed alike.
+// servedBy is the provider a model's entry says runs it, from that
+// provider's own name; a routing group of magpie's is magpie's own.
+func servedBy(e provider.Entry) string {
+	if strings.HasPrefix(e.ID, "group/") {
+		return "magpie group"
+	}
+	if e.Provider != nil {
+		if e.Provider.Name != "" {
+			return e.Provider.Name
+		}
+		if e.Provider.ID != "" {
+			return e.Provider.ID
+		}
+	}
+	// provider/model: the id's own first part says who serves it
+	if id, _, ok := strings.Cut(e.ID, "/"); ok && id != "" {
+		return id
+	}
+	return "magpie"
+}
+
 func models() []published {
 	shown, _ := provider.CatalogFor("accio")
 	out := make([]published, 0, len(shown))
@@ -300,7 +326,7 @@ func models() []published {
 		if name == "" {
 			name = e.ID
 		}
-		out = append(out, published{ID: e.ID, Code: modelCode(e.ID), Name: name})
+		out = append(out, published{ID: e.ID, Code: modelCode(e.ID), Name: name, By: servedBy(e)})
 	}
 	return out
 }
@@ -558,10 +584,10 @@ func catalogModel(m published) map[string]any {
 		"reasoningEfforts":       efforts,
 		"defaultReasoningEffort": defaultEffort,
 		"isDefault":              false,
-		"modelDesc":              "Served by magpie",
-		"hoverDesc":              "Served by magpie",
+		"modelDesc":              "Served by " + m.By,
+		"hoverDesc":              "Served by " + m.By,
 		"usageLevel":             0,
-		"usageDesc":              "magpie",
+		"usageDesc":              m.By,
 		"freeUse":                true,
 		"usageMultiple":          nil,
 		"effectiveMultiple":      nil,

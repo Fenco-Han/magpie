@@ -1146,3 +1146,36 @@ func TestAccioReadsTheAppsSnakeCaseRequest(t *testing.T) {
 		t.Fatalf("thinking config was dropped: %v", gc)
 	}
 }
+
+// TestAccioSaysWhoServesEachModel: the model menu shows each model's
+// description under it, and "Served by magpie" for all of them left two
+// models of one name indistinguishable. It names the provider that runs it.
+func TestAccioSaysWhoServesEachModel(t *testing.T) {
+	by := provider.Provider{ID: "workbuddy-ai", Name: "WorkBuddy AI"}
+	cases := []struct {
+		entry provider.Entry
+		want  string
+	}{
+		{provider.Entry{ID: "workbuddy-ai/deepseek-v4.1-flash", Provider: &by}, "WorkBuddy AI"},
+		{provider.Entry{ID: "deepseek/deepseek-v4-pro", Provider: &provider.Provider{ID: "deepseek", Name: "DeepSeek"}}, "DeepSeek"},
+		// an entry with no provider keeps the id's first part, which is it
+		{provider.Entry{ID: "openrouter/z-ai/glm-5.2"}, "openrouter"},
+		// a routing group of magpie's own is magpie's
+		{provider.Entry{ID: "group/fast", Group: "fast", Provider: &by}, "magpie group"},
+	}
+	for _, c := range cases {
+		if got := servedBy(c.entry); got != c.want {
+			t.Errorf("%s served by %q, want %q", c.entry.ID, got, c.want)
+		}
+	}
+	m := catalogModel(published{ID: "workbuddy-ai/hy4flash-free", Code: modelCode("workbuddy-ai/hy4flash-free"), Name: "Hy4 flash", By: "WorkBuddy AI"})
+	if m["modelDesc"] != "Served by WorkBuddy AI" {
+		t.Errorf("modelDesc %v", m["modelDesc"])
+	}
+	if m["hoverDesc"] != "Served by WorkBuddy AI" {
+		t.Errorf("hoverDesc %v", m["hoverDesc"])
+	}
+	if m["usageDesc"] != "WorkBuddy AI" {
+		t.Errorf("usageDesc %v", m["usageDesc"])
+	}
+}
